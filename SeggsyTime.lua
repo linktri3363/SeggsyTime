@@ -137,6 +137,50 @@ end
 local function zone() local i = windower.ffxi.get_info(); return i and i.zone end
 
 --------------------------------------------------------------------------------------------------
+-- Moglophone timer, shared with EnemyBar2's Odyssey panel: addons/linkui_odyssey.txt ("Name ready_at")
+--------------------------------------------------------------------------------------------------
+local SHARED = windower.addon_path .. '../linkui_odyssey.txt'
+
+local function shared_read()
+	local t = {}
+	local f = io.open(SHARED, 'r')
+	if not f then return t end
+	for line in f:lines() do
+		local name, at = line:match('^(%S+)%s+(%d+)')
+		if name then t[name] = tonumber(at) end
+	end
+	f:close()
+	return t
+end
+
+local function my_name() local p = windower.ffxi.get_player(); return p and p.name end
+
+-- When the next moglophone can be picked up (os.time())
+local function ready_at()
+	local name = my_name()
+	local shared = name and shared_read()[name]
+	return shared or settings.mog_ready_at or 0
+end
+
+local function set_ready_at(at)
+	at = math.floor(at)
+	settings.mog_ready_at = at
+	save()
+	local name = my_name()
+	if not name then return end
+	local t = shared_read()
+	t[name] = at
+	local f = io.open(SHARED, 'w')
+	if not f then return end
+	f:write('-- Moglophone timers shared by EnemyBar2 and SeggsyTime (character, os.time() when ready). Safe to delete.\n')
+	local names = {}
+	for n in pairs(t) do names[#names + 1] = n end
+	table.sort(names)
+	for _, n in ipairs(names) do f:write(n .. ' ' .. t[n] .. '\n') end
+	f:close()
+end
+
+--------------------------------------------------------------------------------------------------
 -- Live state
 --------------------------------------------------------------------------------------------------
 local S = {
@@ -217,7 +261,7 @@ local function get_moglophone(manual)
 	run('moglophone', nil, 'Moglophone pickup', function(ok)
 		coroutine.schedule(function()
 			if has_ki(F.KI_MOGLOPHONE) then
-				settings.mog_ready_at = os.time() + F.MOGLOPHONE_COOLDOWN; save()
+				set_ready_at(os.time() + F.MOGLOPHONE_COOLDOWN)
 				say('Moglophone picked up.'); status_msg('Moglophone picked up'); sound('done')
 			elseif ok then
 				status_msg('No moglophone yet')
@@ -455,7 +499,7 @@ local function rabao_tick()
 	end
 	if menus.busy() or now() < S.manual_until or now() - S.still_since < 2 or now() - S.zoned_at < 5 then return end
 	if not near(F.MOOGLE) then return end
-	if settings.auto.moglophone and not has_ki(F.KI_MOGLOPHONE) and os.time() >= (settings.mog_ready_at or 0) and ready('mog') then
+	if settings.auto.moglophone and not has_ki(F.KI_MOGLOPHONE) and os.time() >= ready_at() and ready('mog') then
 		hold('mog', 60); get_moglophone(false); return
 	end
 	if settings.auto.moglophone2 and ready('mog2') then
@@ -525,7 +569,7 @@ local function tick()
 	end
 	-- a moglophone you picked up yourself starts the 20-hour clock too
 	local has_mog = has_ki(F.KI_MOGLOPHONE)
-	if has_mog and S.had_mog == false then settings.mog_ready_at = os.time() + F.MOGLOPHONE_COOLDOWN; save() end
+	if has_mog and S.had_mog == false then set_ready_at(os.time() + F.MOGLOPHONE_COOLDOWN) end
 	S.had_mog = has_mog
 	if info.zone == F.RABAO then rabao_tick()
 	elseif F.ODYSSEY_ZONES[info.zone] then odyssey_tick() end
@@ -571,7 +615,7 @@ windower.register_event('incoming chunk', function(id, data, modified, injected,
 		local who, amount, unit = menus.rd32(data, 0x04), menus.rd32(data, 0x08), menus.rd32(data, 0x0C)
 		if who == 2 and ((unit == 0 and amount >= 1 and amount <= 20) or (unit == 1 and amount >= 1 and amount <= 60)) then
 			local secs = unit == 0 and amount * 3600 or (amount + 1) * 60
-			settings.mog_ready_at = os.time() + secs; save()
+			set_ready_at(os.time() + secs)
 			say(('No moglophone yet: %d %s to go.'):format(unit == 0 and amount or amount + 1, unit == 0 and 'hour(s)' or 'minute(s)'))
 			menus.cancel('moglophone not ready yet')
 		end
@@ -659,7 +703,7 @@ ST = {
 	},
 	counts = function()
 		return {mog = has_ki(F.KI_MOGLOPHONE), mog2 = mog2_count(), amps = count_item(F.ITEM_AMPLIFIER),
-			segments = S.segments, ready_at = settings.mog_ready_at}
+			segments = S.segments, ready_at = ready_at()}
 	end,
 }
 local ui = require('ui')
@@ -774,7 +818,7 @@ windower.register_event('addon command', function(cmd, ...)
 		else ui.set_button(onoff(a1, settings.ui.show_button ~= false)) end
 	elseif cmd == 'status' then
 		local c = ST.counts()
-		local left = (settings.mog_ready_at or 0) - os.time()
+		local left = ready_at() - os.time()
 		say(('Segments: %s | Moglophone: %s | Moglophone II: %d | Amplifiers: %d'):format(
 			c.segments and tostring(c.segments) or '?', c.mog and 'yes' or (left > 0 and ('in ' .. math.ceil(left / 60) .. ' min') or 'ready'),
 			c.mog2, c.amps))

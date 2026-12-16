@@ -1,5 +1,5 @@
 dofile('tests/harness.lua')
-os.remove('./data/learned.lua')
+os.remove('./data/learned.lua'); os.remove('../linkui_odyssey.txt')
 os.remove('../linkui_buttons.txt')
 local F = require('facts')
 local menus = require('menus')
@@ -28,13 +28,14 @@ check(sent(0x016) >= 1, 'refreshed yourself after')
 GAME.kis = {F.KI_MOGLOPHONE}
 frames(3)
 check(chat_has('Moglophone picked up'), 'reports the pickup')
+local f2 = io.open('../linkui_odyssey.txt'); check(f2 ~= nil and f2:read('*a'):find('Linktri %d+'), 'moglophone timer shared for EB2'); if f2 then f2:close() end
 check(ST.settings.mog_ready_at == TIME - 2.75 + F.MOGLOPHONE_COOLDOWN or math.abs(ST.settings.mog_ready_at - (TIME + F.MOGLOPHONE_COOLDOWN)) < 10, '20h clock started')
 reset(); frames(10)
 check(sent(0x01A, 0) == 0, 'no second visit once you have it')
 
 -- 2. Moogle has something waiting (busy param) -> stop and let the menu show
 print('-- moogle busy / unexpected menu')
-GAME.kis = {}; ST.settings.mog_ready_at = 0; ST.S.next_try = {}
+GAME.kis = {}; ST.settings.mog_ready_at = 0; os.remove('../linkui_odyssey.txt'); ST.S.next_try = {}
 reset(); frames(3)
 check(sent(0x01A, 0) == 1, 'tried again once the moglophone is used')
 swallow = fire('incoming chunk', 0x034, bytes_034(F.MOOGLE.id, F.MOOGLE.index, 247, 2001, 100), nil, false, false)
@@ -89,7 +90,7 @@ check(sent(0x01A, 0) == 0, 'idle with 3 amps and 3 Moglophone IIs')
 
 -- 6. Talking to the moogle yourself = hands off
 print('-- manual')
-GAME.kis = {}; ST.settings.mog_ready_at = 0; ST.S.next_try = {}
+GAME.kis = {}; ST.settings.mog_ready_at = 0; os.remove('../linkui_odyssey.txt'); ST.S.next_try = {}
 fire('outgoing chunk', 0x01A, 'X', nil, false, false)
 -- the parse mock returns the talk target
 PARSE = function(dir, data) if dir == 'outgoing' then return {['Target'] = F.MOOGLE.id} end end
@@ -161,7 +162,7 @@ check(#o == 4 and o[1].option == 21 and o[2].option == newhi + 1 * 256 + 23 and 
 reset()
 fire('addon command', 'forget', 'amps')
 check(chat_has('using the built-in one'), 'forget')
-os.remove('./data/learned.lua')
+os.remove('./data/learned.lua'); os.remove('../linkui_odyssey.txt')
 ST.settings.auto.moglophone2, ST.settings.auto.amps = true, true
 
 -- 10. Odyssey: targeting
@@ -251,3 +252,4 @@ fire('addon command', 'status'); fire('addon command', 'help'); fire('addon comm
 check(chat_has('Segments:'), 'status')
 done()
 os.remove('../linkui_buttons.txt')
+os.remove('../linkui_odyssey.txt')
