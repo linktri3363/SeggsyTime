@@ -29,7 +29,7 @@ Quick start:
 local texts = require('texts')
 local images = require('images')
 
-local ui = {VERSION = '1.4.2'}
+local ui = {VERSION = '1.4.3'}
 
 -- The small launcher buttons (Hub, EB2, SB, Trust, DI...) all use this size
 ui.BUTTON_W, ui.BUTTON_H = 46, 20
@@ -80,8 +80,10 @@ function ui.short(s, n) s = s or ''; return #s <= n and s or (s:sub(1, n - 1) ..
 -- Cut or pad with spaces to exactly n characters
 function ui.pad(s, n) s = ui.short(s, n); return s .. string.rep(' ', n - #s) end
 
--- About how many characters fit in a box this wide at this font size
-function ui.chars(width, font_size) return math.floor((width - 8) / (0.75 * font_size)) end
+-- About how many characters fit in a box this wide at this font size. Measured in-game: Consolas
+-- runs about 0.76 x the font size per character; 0.82 leaves a little room so lines never spill out.
+ui.CHAR_W = 0.82
+function ui.chars(width, font_size) return math.floor((width - 8) / (ui.CHAR_W * font_size)) end
 
 local CODE = '\\cs%(%d+,%d+,%d+%)'
 

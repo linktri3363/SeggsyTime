@@ -78,6 +78,37 @@ for _, id in ipairs({'auto_mog', 'do_auto_mog', 'q1', 'q4', 'enter', 'tmode', 't
 	local wd = ui.widget(id); if wd.x < 0 or wd.x + wd.w > W then ok = false; print('   outside: ' .. id) end
 end
 check(ok, 'layout fits the window')
+-- every line of every box fits its width (help shown for every hover tip too)
+local lu = require('linkui')
+local function fits(where)
+	local bad = {}
+	for _, wd in ipairs(ui.button.win.list) do end
+	for _, id in ipairs({'title', 'status', 'h_moogle', 'h_conflux', 'h_inside', 'lbl_auto_mog', 'lbl_auto_mog2', 'lbl_auto_amps',
+		'lbl_ampuse', 'lbl_aws', 'lbl_tmode', 'lbl_torder', 'help', 'torder', 'targetnow', 'unstuck'}) do
+		local wd = ui.widget(id)
+		if wd and wd.label then
+			local limit = lu.chars(wd.w, 10)
+			for line in (wd.label._text .. '\n'):gmatch('(.-)\n') do
+				if lu.visible_len(line) > limit then bad[#bad + 1] = where .. ' ' .. id .. ' (' .. lu.visible_len(line) .. '>' .. limit .. '): ' .. line end
+			end
+		end
+	end
+	return bad
+end
+ST.S.segments = 99123456
+GAME.bags.inventory = {max = 80, count = 1, {id = 6608, count = 1275}}
+ST.S.msg = 'Moglophone II pickup failed: unexpected menu 2002 (learn it with //st learn)'
+local x0, y0 = unpack(ui.rect('auto_mog')); fire('mouse', 0, 0, 0, 0, false)
+ui.render()
+local bad = fits('idle')
+for _, id in ipairs({'auto_mog', 'auto_mog2', 'auto_amps', 'do_auto_mog', 'q1', 'enter', 'ampuse', 'aws', 'tmode', 'torder', 'targetnow', 'unstuck', 'otbtn'}) do
+	local x, y = unpack(ui.rect(id)); fire('mouse', 0, x, y, 0, false)
+	for _, b in ipairs(fits('hover ' .. id)) do bad[#bad + 1] = b end
+end
+for _, b in ipairs(bad) do print('   ' .. b) end
+check(#bad == 0, 'all text fits inside the window', #bad)
+local st = ui.widget('status').label._text
+check(st:find('Amps \\cs%(%d+,%d+,%d+%)1,275') and not st:find('Amps[^\n]*/3'), 'amplifiers: plain count with commas')
 fire('logout')
 check(not ui.is_open() and not ui.button:is_shown(), 'logout hides window and button')
 done()

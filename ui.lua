@@ -75,10 +75,10 @@ local function build()
 	add('close', W - 26, y + 2, 22, 18, {text = 'X', text_dy = 1, on_click = function() UI.close() end})
 	y = y + 22 + GAP
 
-	add('status', PAD, y, W - 2 * PAD, 34, {color = C.slot, text = ''})
-	y = y + 34 + GAP
+	add('status', PAD, y, W - 2 * PAD, 50, {color = C.slot, text = ''})
+	y = y + 50 + GAP
 
-	add('h_moogle', PAD, y, W - 2 * PAD, ROW_H, {color = C.header, text = GOLD .. 'Rabao moogle' .. DIM .. '  automatic when you stand next to it'})
+	add('h_moogle', PAD, y, W - 2 * PAD, ROW_H, {color = C.header, text = GOLD .. 'Rabao moogle' .. DIM .. '  auto when you stand by it'})
 	y = y + ROW_H + 2
 	for _, t in ipairs(TOGGLES) do
 		add('lbl_' .. t.id, PAD, y, 150, ROW_H, {color = C.entry, text = t.label})
@@ -125,7 +125,7 @@ local function build()
 	y = y + ROW_H + GAP + 2
 
 	UI.help_y = y
-	add('help', PAD, y, W - 2 * PAD, 30, {color = C.help, text = '', visible = function() return S().ui.show_help end})
+	add('help', PAD, y, W - 2 * PAD, 50, {color = C.help, text = '', visible = function() return S().ui.show_help end})
 	UI.body_h = y
 end
 
@@ -168,9 +168,12 @@ function UI.render()
 	local c = ST.counts()
 	local left = (c.ready_at or 0) - os.time()
 	local mog = c.mog and (GREEN .. 'yes') or (left > 0 and (DIM .. ('in %dh%02dm'):format(math.floor(left / 3600), math.floor(left % 3600 / 60))) or (GOLD .. 'ready'))
+	-- Three short lines so nothing runs past the window: amounts / moglophones / what's happening
+	local n = ui.chars(W - 2 * PAD, 10)
 	win:set_text('status', WHITE .. 'Segments ' .. GOLD .. (c.segments and fmt_int(c.segments) or '?') ..
-		WHITE .. '   Moglophone ' .. mog .. WHITE .. '   II ' .. GOLD .. c.mog2 .. WHITE .. '/3   Amps ' .. GOLD .. c.amps .. WHITE .. '/3' ..
-		'\n' .. DIM .. (ST.S.msg ~= '' and ST.S.msg or 'Ready.') .. '\\cr')
+		WHITE .. '   Amps ' .. GOLD .. fmt_int(c.amps) ..
+		'\n' .. WHITE .. 'Moglophone ' .. mog .. WHITE .. '   II ' .. GOLD .. c.mog2 .. WHITE .. '/3' ..
+		'\n' .. DIM .. ui.short(ST.S.msg ~= '' and ST.S.msg or 'Ready.', n) .. '\\cr')
 	for _, t in ipairs(TOGGLES) do onoff(t.id, s.auto[t.key]) end
 	onoff('ampuse', s.auto.amp_use)
 	onoff('aws', s.aws.on)
@@ -188,8 +191,9 @@ function UI.render()
 		end
 	end
 	local tip = tips[win.hovered or '']
-	win:set_text('help', tip and (WHITE .. ui.wrap(tip, ui.chars(W - 2 * PAD, 10), 2))
-		or (DIM .. 'Hover anything for help. Right-click cycles backwards. //st help for commands.'))
+	win:set_text('help', ui.wrap(tip and (WHITE .. tip)
+		or (DIM .. 'Hover anything for help. Right-click cycles backwards. //st help lists the commands.'),
+		ui.chars(W - 2 * PAD, 10), 3))
 	local bg = win:get('bg')
 	win:resize(bg, W, UI.height)
 	win:apply_visibility()
@@ -206,7 +210,7 @@ ST.ui_refresh = function() if open_ then UI.render() end end
 function UI.open()
 	build()
 	open_ = true
-	UI.height = UI.body_h + (S().ui.show_help and 34 or 4)
+	UI.height = UI.body_h + (S().ui.show_help and 54 or 4)
 	win:open()
 	UI.render()
 end
@@ -224,7 +228,7 @@ function UI.rect(id) local x, y = win:center(id); return x and {x, y} end
 function UI.mouse(kind, x, y, delta)
 	if otb:mouse(kind, x, y, delta) then return true end
 	if not open_ then return false end
-	UI.height = UI.body_h + (S().ui.show_help and 34 or 4)
+	UI.height = UI.body_h + (S().ui.show_help and 54 or 4)
 	return win:mouse(kind, x, y, delta)
 end
 
