@@ -29,7 +29,7 @@ Quick start:
 local texts = require('texts')
 local images = require('images')
 
-local ui = {VERSION = '1.4.3'}
+local ui = {VERSION = '1.5.0'}
 
 -- The small launcher buttons (Hub, EB2, SB, Trust, DI...) all use this size
 ui.BUTTON_W, ui.BUTTON_H = 46, 20
@@ -289,6 +289,7 @@ function Window:resize(wdg, w, h) wdg.w, wdg.h = w, h; if wdg.box then wdg.box:s
 -- Put every widget where it belongs after the window moved
 function Window:place()
 	for _, wdg in ipairs(self.list) do self:move(wdg, wdg.x, wdg.y) end
+	if self.nav_refresh then self:nav_refresh() end
 end
 
 function Window:is_shown(wdg)
@@ -305,6 +306,7 @@ function Window:apply_visibility()
 		if wdg.box then if show then wdg.box:show() else wdg.box:hide() end end
 		if wdg.label then if show then wdg.label:show() else wdg.label:hide() end end
 	end
+	if self.nav_refresh then self:nav_refresh() end
 end
 
 -- Remove every widget (to rebuild the layout)
@@ -314,6 +316,7 @@ function Window:clear()
 		if wdg.label then wdg.label:destroy() end
 	end
 	self.list, self.by_id, self.hovered = {}, {}, nil
+	if self.nav_ring then for _, b in ipairs(self.nav_ring) do b:destroy() end; self.nav_ring = nil end
 end
 
 function Window:open() self.open_ = true; self:place() end
@@ -323,6 +326,7 @@ function Window:close()
 		if wdg.box then wdg.box:hide() end
 		if wdg.label then wdg.label:hide() end
 	end
+	if self.nav_ring then for _, b in ipairs(self.nav_ring) do b:hide() end end
 end
 function Window:is_open() return self.open_ end
 
@@ -420,6 +424,133 @@ function Window:mouse(kind, x, y, delta)
 			return self.o.on_wheel(x, y, delta) == true
 		end
 	end
+	return false
+end
+
+--------------------------------------------------------------------------------------------------
+-- Controller navigation: a gold ring shows which widget is "focused"; arrows move it, a press clicks it.
+-- LinkUI doesn't read keys itself. One addon (the Hub) owns the controller and calls these, so a
+-- press never clicks buttons in several addons at once.
+--
+--   win:nav_focus(id)      put the ring on a widget (any widget, even one with no click); nil removes it
+--   win:nav_focused()      the focused widget's id, or nil
+--   win:nav_first()        focus the top-left clickable widget
+--   win:nav_move(dir)      'up' / 'down' / 'left' / 'right': move to the nearest clickable widget that way
+--   win:nav_press()        click the focused widget (its on_click); returns true if it had one
+-- Optional window option:
+--   on_nav(dir, wdg)       called before moving; return true if you handled it (e.g. scrolled a list)
+-- If the focused widget gets hidden (say Load turns into Unload), the ring moves to the nearest one.
+--------------------------------------------------------------------------------------------------
+ui.C.ring = {255, 255, 215, 120}
+ui.NAV_RING = 2   -- ring thickness in pixels
+
+function Window:nav_focusable(wdg)
+	return wdg.on_click ~= nil and not wdg.text_only and self:is_shown(wdg)
+end
+
+function Window:nav_focused() return self.nav_id end
+
+local function nav_ring(self)
+	if self.nav_ring then return self.nav_ring end
+	local c = ui.C.ring
+	self.nav_ring = {}
+	for k = 1, 4 do
+		self.nav_ring[k] = images.new({pos = {x = 0, y = 0}, size = {width = 1, height = 1}, draggable = false,
+			color = {alpha = c[1], red = c[2], green = c[3], blue = c[4]}, texture = {fit = false}})
+	end
+	return self.nav_ring
+end
+
+local function wcenter(w) return w.x + w.w / 2, w.y + w.h / 2 end
+
+-- The nearest clickable widget to a point (window coordinates)
+function Window:nav_nearest(cx, cy)
+	local best, best_d
+	for _, w in ipairs(self.list) do
+		if self:nav_focusable(w) then
+			local x, y = wcenter(w)
+			local d = (x - cx) ^ 2 + (y - cy) ^ 2
+			if not best_d or d < best_d then best, best_d = w, d end
+		end
+	end
+	return best
+end
+
+-- Draw the ring where the focused widget is (or hide it). Called by place() and apply_visibility().
+function Window:nav_refresh()
+	local wdg = self.nav_id and self.by_id[self.nav_id]
+	if self.nav_id and self.open_ and (not wdg or (not self:is_shown(wdg))) then
+		-- it went away: move to the nearest one still shown
+		local cx, cy = self.nav_cx or 0, self.nav_cy or 0
+		wdg = self:nav_nearest(cx, cy)
+		self.nav_id = wdg and wdg.id or nil
+	end
+	if not wdg or not self.open_ then
+		if self.nav_ring then for _, b in ipairs(self.nav_ring) do b:hide() end end
+		return
+	end
+	self.nav_cx, self.nav_cy = wcenter(wdg)
+	local ox, oy = self:origin()
+	local t = ui.NAV_RING
+	local x, y, w, h = ox + wdg.x - t, oy + wdg.y - t, wdg.w + 2 * t, wdg.h + 2 * t
+	local r = nav_ring(self)
+	r[1]:pos(x, y);         r[1]:size(w, t)        -- top
+	r[2]:pos(x, y + h - t); r[2]:size(w, t)        -- bottom
+	r[3]:pos(x, y);         r[3]:size(t, h)        -- left
+	r[4]:pos(x + w - t, y); r[4]:size(t, h)        -- right
+	for _, b in ipairs(r) do b:show() end
+end
+
+function Window:nav_focus(id)
+	-- a new ring each time, so it is drawn on top of widgets added since
+	if self.nav_ring then for _, b in ipairs(self.nav_ring) do b:destroy() end; self.nav_ring = nil end
+	self.nav_id = id
+	local wdg = id and self.by_id[id]
+	if wdg then self.nav_cx, self.nav_cy = wcenter(wdg) end
+	self:nav_refresh()
+end
+
+function Window:nav_first()
+	local best
+	for _, w in ipairs(self.list) do
+		if self:nav_focusable(w) and (not best or w.y < best.y or (w.y == best.y and w.x < best.x)) then best = w end
+	end
+	self:nav_focus(best and best.id or nil)
+	return best ~= nil
+end
+
+-- Nearest widget in a direction: mostly that way, little sideways drift
+function Window:nav_move(dir)
+	if not self.open_ then return false end
+	local cur = self.nav_id and self.by_id[self.nav_id]
+	if not cur then return self:nav_first() end
+	if self.o.on_nav and self.o.on_nav(dir, cur) then self:nav_refresh(); return true end
+	local cx, cy = wcenter(cur)
+	local best, best_s
+	for _, w in ipairs(self.list) do
+		if w ~= cur and self:nav_focusable(w) then
+			local x, y = wcenter(w)
+			local dx, dy = x - cx, y - cy
+			local main, side
+			if dir == 'up' then main, side = -dy, dx
+			elseif dir == 'down' then main, side = dy, dx
+			elseif dir == 'left' then main, side = -dx, dy
+			else main, side = dx, dy end
+			-- left/right stays in the same row: the other widget must overlap this one top-to-bottom
+			local same_row = w.y < cur.y + cur.h and w.y + w.h > cur.y
+			if main > 1 and (same_row or dir == 'up' or dir == 'down') then
+				local s = main + 3 * math.abs(side)
+				if not best_s or s < best_s then best, best_s = w, s end
+			end
+		end
+	end
+	if best then self:nav_focus(best.id); return true end
+	return false
+end
+
+function Window:nav_press()
+	local wdg = self.nav_id and self.by_id[self.nav_id]
+	if wdg and wdg.on_click and self:is_shown(wdg) then wdg.on_click(wdg); return true end
 	return false
 end
 
