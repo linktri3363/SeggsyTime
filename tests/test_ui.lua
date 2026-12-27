@@ -30,6 +30,8 @@ check(ST.settings.auto.moglophone == true, 'and on again')
 -- targeting mode cycles both ways
 x, y = unpack(ui.rect('tmode'))
 click(x, y); check(ST.settings.target.mode == 'auto', 'press -> auto')
+click(x, y); check(ST.settings.target.mode == 'everyone' and ui.widget('tmode').label._text:find('Seggs with everyone!', 1, true), 'auto -> Seggs with everyone!')
+rclick(x, y); check(ST.settings.target.mode == 'auto', 'right-click: back to auto')
 rclick(x, y); rclick(x, y); check(ST.settings.target.mode == 'off', 'right-click goes back: auto -> press -> off')
 x, y = unpack(ui.rect('torder'))
 click(x, y); check(ST.settings.target.order == 2 and ui.widget('torder').label._text:find('Others > Agon > NM', 1, true), 'order cycles with its label')
@@ -84,7 +86,7 @@ local function fits(where)
 	local bad = {}
 	for _, wd in ipairs(ui.button.win.list) do end
 	for _, id in ipairs({'title', 'status', 'h_moogle', 'h_conflux', 'h_inside', 'lbl_auto_mog', 'lbl_auto_mog2', 'lbl_auto_amps',
-		'lbl_ampuse', 'lbl_aws', 'lbl_tmode', 'lbl_torder', 'help', 'torder', 'targetnow', 'unstuck'}) do
+		'lbl_ampuse', 'lbl_aws', 'lbl_tmode', 'lbl_torder', 'help', 'tmode', 'torder', 'targetnow', 'unstuck'}) do
 		local wd = ui.widget(id)
 		if wd and wd.label then
 			local limit = lu.chars(wd.w, 10)
@@ -96,6 +98,7 @@ local function fits(where)
 	return bad
 end
 ST.S.segments = 99123456
+ST.settings.target.mode = 'everyone'
 GAME.bags.inventory = {max = 80, count = 1, {id = 6608, count = 1275}}
 ST.S.msg = 'Moglophone II pickup failed: unexpected menu 2002 (learn it with //st learn)'
 local x0, y0 = unpack(ui.rect('auto_mog')); fire('mouse', 0, 0, 0, 0, false)

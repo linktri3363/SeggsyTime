@@ -7,6 +7,7 @@ SeggsyTime: Odyssey automation for Windower 4.
   - Sheol Gaol: uses a Moogle Amplifier for you in boss chambers when you don't have its effect
   - Sheol A/B/C: weapon swap through GearSwap to the damage type your target is weakest to
   - Sheol A/B/C: targeting (press a key / button, or fully automatic on each kill)
+  - "Seggs with everyone!" mode: outside Odyssey too, targets the nearest mob with the same name
   - Learn mode: if Square Enix changes a menu, show SeggsyTime once and it uses the new one
 
 Copyright (c) 2026 Linktri. MIT License (see LICENSE). Odyssey resistance data from SheolHelper
@@ -16,7 +17,7 @@ Staticvoid, whose community-established facts (NPC, menu and item numbers) it us
 
 _addon.name = 'SeggsyTime'
 _addon.author = 'Linktri'
-_addon.version = '1.0.0'
+_addon.version = '1.1.0'
 _addon.commands = {'seggsytime', 'st', 'seggsy'}
 
 local config = require('config')
@@ -195,6 +196,7 @@ local S = {
 	engaged_at = -1e9, dead_handled = nil,
 	immune = {},                   -- mob id -> until (os.clock)
 	last_target_name = nil,
+	same_name = nil,               -- "Seggs with everyone!": the kind of mob you're killing
 	aws = {pending = nil, warned = {}, last = nil},
 	msg = '',
 }
@@ -399,7 +401,55 @@ local function set_target(m)
 	end
 end
 
-local function target_next(manual, exclude_id)
+local function in_farm() return F.ODYSSEY_ZONES[zone() or 0] and S.sheol and S.sheol <= 3 end
+
+-- "Seggs with everyone!" does what Auto does in Sheol A/B/C, and same-name targeting everywhere else
+local function everyone_here() return settings.target.mode == 'everyone' and not in_farm() end
+local function auto_here()
+	return settings.target.mode == 'everyone' or (settings.target.mode == 'auto' and in_farm())
+end
+
+-- Ids of everyone in your party and alliance (their claims are yours to fight)
+local function friends()
+	local out = {}
+	local p = windower.ffxi.get_player()
+	if p then out[p.id] = true end
+	for _, member in pairs(windower.ffxi.get_party() or {}) do
+		if type(member) == 'table' and member.mob then out[member.mob.id] = true end
+	end
+	return out
+end
+
+local function target_same(manual, exclude_id, name)
+	local me = windower.ffxi.get_mob_by_target('me')
+	local p = windower.ffxi.get_player()
+	if not me or not p or (p.vitals and p.vitals.hp == 0) then return end
+	local fallback = false
+	if manual then
+		-- the same kind as your target; with no target, the last kind you killed, then anything nearby
+		local tg = windower.ffxi.get_mob_by_target('t')
+		if tg and tg.spawn_type == 16 then name, exclude_id = tg.name, tg.id
+		else name, fallback = S.same_name, S.same_name ~= nil end
+	end
+	local t = now()
+	local o = {
+		name = name, exclude_id = exclude_id, friends = friends(),
+		ignore = split(settings.target.ignore),
+		distance = tonumber(settings.target.distance) or 15,
+		height = tonumber(settings.target.height) or 3,
+		immune = function(id) return (S.immune[id] or 0) > t end,
+	}
+	local mobs = windower.ffxi.get_mob_array() or {}
+	local m, why = T.pick_same(mobs, me, o)
+	if not m and fallback then o.name = nil; m, why = T.pick_same(mobs, me, o) end
+	if not m then if manual or not settings.target.quiet then say(why, 167) end return end
+	S.same_name, S.last_target_name = m.name, m.name
+	set_target(m)
+	if not settings.target.quiet then say('Target: ' .. m.name) end
+end
+
+local function target_next(manual, exclude_id, name)
+	if everyone_here() then return target_same(manual, exclude_id, name) end
 	local me = windower.ffxi.get_mob_by_target('me')
 	local p = windower.ffxi.get_player()
 	if not me or not p or (p.vitals and p.vitals.hp == 0) then return end
@@ -420,8 +470,6 @@ local function target_next(manual, exclude_id)
 	set_target(m)
 	if not settings.target.quiet then say('Target: ' .. m.name) end
 end
-
-local function in_farm() return F.ODYSSEY_ZONES[zone() or 0] and S.sheol and S.sheol <= 3 end
 
 --------------------------------------------------------------------------------------------------
 -- Weapon swap
@@ -579,14 +627,17 @@ end
 local next_tick = 0
 windower.register_event('prerender', function()
 	local t = now()
-	-- targeting: automatic mode, the moment your target dies
-	if settings.target.mode == 'auto' and in_farm() then
+	-- targeting: automatic modes, the moment your target dies
+	if auto_here() then
 		local p = windower.ffxi.get_player()
 		if p and p.status == 1 then S.engaged_at = t end
 		local tg = windower.ffxi.get_mob_by_target('t')
+		-- a respawn comes back with the same id: alive again means its next death counts
+		if tg and tg.id == S.dead_handled and (tg.hpp or 0) > 0 then S.dead_handled = nil end
 		if tg and tg.hpp == 0 and t - S.engaged_at <= 3 and S.dead_handled ~= tg.id then
 			S.dead_handled = tg.id
-			coroutine.schedule(function() target_next(false, tg.id) end, 0)
+			S.same_name = tg.name
+			coroutine.schedule(function() target_next(false, tg.id, tg.name) end, 0)
 		end
 	end
 	-- weapon swap waiting for your weapon skill
@@ -670,9 +721,10 @@ windower.register_event('action', function(act)
 	if not actor or actor.spawn_type ~= 16 then return end
 	S.immune[act.actor_id] = now() + F.IMMUNE_SECONDS
 	local tg = windower.ffxi.get_mob_by_target('t')
-	if tg and tg.id == act.actor_id and settings.target.mode == 'auto' and in_farm() then
+	local p = windower.ffxi.get_player()
+	if tg and tg.id == act.actor_id and auto_here() and (in_farm() or (p and p.status == 1)) then
 		say(tg.name .. ' used ' .. ab.en .. ': switching.')
-		coroutine.schedule(function() target_next(false, tg.id) end, 0)
+		coroutine.schedule(function() target_next(false, tg.id, tg.name) end, 0)
 	end
 end)
 
@@ -684,6 +736,7 @@ windower.register_event('zone change', function(new_id)
 	menus.cancel('zoned')
 	if menus.state == 'learning' then menus.cancel_learning() end
 	S.zoned_at, S.sheol, S.mog2_baseline, S.immune, S.aws.pending = now(), nil, nil, {}, nil
+	S.same_name, S.dead_handled = nil, nil
 	S.amp = {pending = 0, attempts = 0, next = 0, alert_next = 0}
 	S.seg_asked = -1e9
 end)
@@ -719,7 +772,8 @@ local HELP = {
 	'  unstuck                  free yourself if a moogle menu leaves you stuck',
 	'  auto mog|mog2|amps|ampuse [on|off]   the automatic pickups / amplifier use in Gaol',
 	'  target                   target the best next mob now (bind it: //bind f9 st target)',
-	'  target mode off|press|auto;  target order 1-6;  target distance <yalms>',
+	'  target mode everyone     Seggs with everyone! (any zone: nearest mob with the same name)',
+	'  target mode off|press|auto|everyone;  target order 1-6;  target distance <yalms>',
 	'  target keywords <a,b>;  ignore <name>;  unignore <name>',
 	'  aws [on|off];  weapon slashing|piercing|blunt <weapon mode>;  weapons',
 	'  learn mog | mog2 <n> | amps <n> | queue <1-4> | enter;  learn cancel;  forget <name>;  recipes',
@@ -753,8 +807,9 @@ windower.register_event('addon command', function(cmd, ...)
 		if a1 == '' then target_next(true)
 		elseif a1 == 'mode' then
 			local m = (args[2] or ''):lower()
-			if m ~= 'off' and m ~= 'press' and m ~= 'auto' then say('target mode off|press|auto') return end
-			settings.target.mode = m; save(); say('Targeting: ' .. m)
+			if m == 'seggs' then m = 'everyone' end
+			if not T.MODE_LABELS[m] then say('target mode off|press|auto|everyone') return end
+			settings.target.mode = m; save(); say('Targeting: ' .. T.MODE_LABELS[m])
 		elseif a1 == 'order' and tonumber(args[2]) and T.ORDERS[tonumber(args[2])] then
 			settings.target.order = tonumber(args[2]); save(); say('Target order: ' .. T.ORDERS[settings.target.order].label)
 		elseif a1 == 'distance' and tonumber(args[2]) then
@@ -768,7 +823,7 @@ windower.register_event('addon command', function(cmd, ...)
 			settings.target[a1] = onoff((args[2] or ''):lower(), settings.target[a1]); save()
 			say('Target ' .. a1 .. ': ' .. (settings.target[a1] and 'on' or 'off'))
 		else
-			say('target [mode off|press|auto | order 1-6 | distance n | height n | keywords a,b | face on|off | quiet on|off]')
+			say('target [mode off|press|auto|everyone | order 1-6 | distance n | height n | keywords a,b | face on|off | quiet on|off]')
 		end
 	elseif cmd == 'ignore' or cmd == 'unignore' then
 		local name = table.concat(args, ' '):lower()

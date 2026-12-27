@@ -20,6 +20,9 @@ T.ORDERS = {
 	{'nm', 'other', 'agon', label = 'NM > Others > Agon'},
 }
 
+T.MODES = {'off', 'press', 'auto', 'everyone'}
+T.MODE_LABELS = {off = 'Off', press = 'Press', auto = 'Auto', everyone = 'Seggs with everyone!'}
+
 local function any_in(name, list)
 	for _, k in ipairs(list or {}) do
 		if k ~= '' and name:find(k, 1, true) then return true end
@@ -73,6 +76,31 @@ function T.pick(mobs, me, o)
 	if too_high and not in_range then return nil, 'targets in range are too far above or below you' end
 	if too_high then return nil, 'nothing to target (some mobs in range are too far above or below you)' end
 	return nil, 'nothing to target within ' .. (o.distance or 15) .. ' yalms'
+end
+
+-- "Seggs with everyone!": the nearest monster with exactly this name (nil = any monster).
+-- o: {name, ignore, distance, height, immune, exclude_id, friends = {[player id] = true}}
+-- Mobs claimed by someone outside your party/alliance are skipped.
+function T.pick_same(mobs, me, o)
+	local want = o.name and o.name:lower()
+	local best, too_high, claimed = nil, false, false
+	for _, m in pairs(mobs) do
+		if m and m.valid_target and (m.hpp or 0) > 0 and m.spawn_type == 16 and m.id ~= o.exclude_id
+		and yalms(m) <= (o.distance or 15) then
+			local name = (m.name or ''):lower()
+			if (not want or name == want) and not any_in(name, o.ignore) and not (o.immune and o.immune(m.id)) then
+				local claim = m.claim_id or 0
+				if claim ~= 0 and not (o.friends and o.friends[claim]) then claimed = true
+				elseif math.abs((m.z or 0) - (me.z or 0)) > (o.height or 3) then too_high = true
+				elseif not best or m.distance < best.distance then best = m end
+			end
+		end
+	end
+	if best then return best end
+	local why = ('no other %s within %s yalms'):format(o.name or 'monster', tostring(o.distance or 15))
+	if claimed then why = why .. ' (some are claimed by other players)'
+	elseif too_high then why = why .. ' (some are too far above or below you: //st target height <yalms>)' end
+	return nil, why
 end
 
 -- Angle to face a mob (radians, for windower.ffxi.turn)

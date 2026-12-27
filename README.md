@@ -40,6 +40,15 @@ When you enter a boss chamber (a Moglophone II is used up) and you don't have an
   It sends `gs c set weapons <mode>` (the Selindrile / Sel-Include command). Use `aws.command` in the settings file to change it.
 - **Targeting**: **Press** mode (default) targets the best next mob when you press a key, e.g. `//bind f9 st target`. **Auto** mode targets the next one the moment yours dies. Either way it skips mobs using Invincible or Perfect Dodge. There are six orders to choose from (NMs, Agon mobs, everything else). Out of the box, "everything else" means Nostos mobs; change it with `//st target keywords ...`.
 
+### Anywhere else: "Seggs with everyone!"
+A fourth targeting mode that works outside Odyssey too. Pick it in the window (**Targeting**) or type `//st target mode everyone`.
+
+- When your target dies, it targets the **nearest mob with the same name**.
+- `//st target` (or your bound key) moves to the nearest other mob with the same name as your target. With nothing targeted, it goes for the last kind you killed, or the closest monster if there are none.
+- It skips mobs claimed by anyone outside your party or alliance, names on your ignore list, and mobs using Invincible or Perfect Dodge.
+- `target distance` (15 yalms) and `target height` (3 yalms) apply. On hilly ground, raise the height: `//st target height 8`. Target order and keywords don't apply.
+- In Sheol A / B / C it works exactly like **Auto**, so you can leave it on.
+
 ## Learn mode: if Square Enix changes a menu
 
 SeggsyTime ships with the menus as they are today. If one changes, the automatic pickups stop and SeggsyTime tells you in chat. To teach it the new menu:
@@ -62,7 +71,7 @@ When you finish, it saves what your game sent to `data/learned.lua` and uses tha
 | `unstuck` | Free yourself if a moogle or conflux menu leaves you stuck |
 | `auto mog\|mog2\|amps\|ampuse [on\|off]` | The automatic parts |
 | `target` | Target the best next mob now |
-| `target mode off\|press\|auto`, `target order 1-6`, `target distance <yalms>`, `target keywords a,b` | Targeting |
+| `target mode off\|press\|auto\|everyone`, `target order 1-6`, `target distance <yalms>`, `target height <yalms>`, `target keywords a,b` | Targeting |
 | `ignore <name>`, `unignore <name>` | Mobs targeting skips |
 | `aws [on\|off]`, `weapon <type> <mode>`, `weapons` | Weapon swap |
 | `learn ...`, `learn cancel`, `forget <name>`, `recipes` | Learn mode |

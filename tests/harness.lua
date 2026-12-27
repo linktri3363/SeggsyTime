@@ -87,6 +87,7 @@ windower = {
 	ffxi = {
 		get_info = function() return {logged_in = GAME.logged_in, zone = GAME.zone} end,
 		get_player = function() GAME.player.buffs = GAME.buffs; return GAME.player end,
+		get_party = function() return GAME.party or {} end,
 		get_key_items = function() return GAME.kis end,
 		get_items = function(bag, slot)
 			if bag == nil then return {equipment = {main = GAME.main.slot, main_bag = GAME.main.bag}} end

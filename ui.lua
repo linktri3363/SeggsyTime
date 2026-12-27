@@ -108,7 +108,7 @@ local function build()
 	local rows = {
 		{id = 'ampuse', label = 'Amplifier in Gaol', tip = 'Uses a Moogle Amplifier in a Gaol boss chamber when you don\'t have its effect.'},
 		{id = 'aws', label = 'Weapon swap', tip = 'Switches your GearSwap weapon mode to your target\'s weakest damage type. Set modes: //st weapon slashing <mode>'},
-		{id = 'tmode', label = 'Targeting', tip = 'Off / Press (//st target, or bind a key) / Auto (next target the moment yours dies).'},
+		{id = 'tmode', label = 'Targeting', tip = 'Press: by key. Auto: next one when yours dies (Sheol). Seggs with everyone!: Auto in any zone, nearest mob with the same name.'},
 		{id = 'torder', label = 'Target order', tip = 'Which group comes first: NMs, Agon mobs, or the rest (your keywords).'},
 	}
 	for _, r in ipairs(rows) do
@@ -132,13 +132,13 @@ end
 --------------------------------------------------------------------------------------------------
 -- Clicks with more than two states
 --------------------------------------------------------------------------------------------------
-local MODES = {'off', 'press', 'auto'}
 function UI.click(id, dir)
 	local s = S()
 	if id == 'ampuse' then s.auto.amp_use = not s.auto.amp_use
 	elseif id == 'aws' then s.aws.on = not s.aws.on
 	elseif id == 'tmode' then
 		local i = 1
+		local MODES = ST.T.MODES
 		for k, m in ipairs(MODES) do if m == s.target.mode then i = k end end
 		s.target.mode = MODES[(i - 1 + dir) % #MODES + 1]
 	elseif id == 'torder' then
@@ -178,7 +178,7 @@ function UI.render()
 	onoff('ampuse', s.auto.amp_use)
 	onoff('aws', s.aws.on)
 	local mode = s.target.mode or 'press'
-	win:set_text('tmode', (mode == 'off' and DIM or GREEN) .. mode:sub(1, 1):upper() .. mode:sub(2))
+	win:set_text('tmode', (mode == 'off' and DIM or GREEN) .. (ST.T.MODE_LABELS[mode] or mode))
 	local o = ST.T.ORDERS[tonumber(s.target.order) or 1] or ST.T.ORDERS[1]
 	win:set_text('torder', WHITE .. o.label)
 	win:set_text('otbtn', (s.ui.show_button ~= false and GOLD or DIM) .. 'Btn')

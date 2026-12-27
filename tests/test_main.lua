@@ -199,6 +199,41 @@ fire('action', {category = 11, param = 2001, actor_id = bat.id})
 frames(0.5)
 check(SENT[1] and SENT[1]['Target'] == nm.id and chat_has('used Invincible'), 'switches off a mob using Invincible')
 
+-- 10b. Seggs with everyone!
+print('-- seggs with everyone')
+local function first() return SENT[1] and SENT[1]['Target'] end
+local function kill(m) GAME.player.status = 1; GAME.target = m; frames(1); m.hpp = 0; GAME.player.status = 0; reset(); frames(1) end
+local saved = GAME.mobs
+fire('addon command', 'target', 'mode', 'auto'); GAME.zone = 110; GAME.mobs = {}; fire('zone change', 110)
+local c1, c2, c3 = mob(1, 'Crab', 3), mob(2, 'Crab', 12), mob(3, 'Crab', 9)
+local near_bat, big = mob(4, 'Bat', 2), mob(5, 'Crab King', 4)
+kill(c1); check(#SENT == 0, 'auto still does nothing outside Odyssey')
+c1.hpp = 100; GAME.target = nil
+fire('addon command', 'target', 'mode', 'everyone')
+check(ST.settings.target.mode == 'everyone' and chat_has('Seggs with everyone!'), 'mode set by command')
+kill(c1); check(first() == c3.id, 'nearest same name, not the closer Bat or Crab King')
+c3.claim_id = 999; c1.hpp = 100; kill(c1); check(first() == c2.id, 'same id respawned and killed again: works; skips a mob claimed by an outsider')
+GAME.party = {p0 = {name = 'Linktri'}, p1 = {name = 'Pal', mob = {id = 999}}, party1_count = 2}
+c1.hpp = 100; kill(c1); check(first() == c3.id, 'party member claim is fine')
+c3.claim_id = 1; GAME.party = nil; c1.hpp = 100; kill(c1); check(first() == c3.id, 'your own claim is fine')
+c3.z = 10; c1.hpp = 100; kill(c1); check(first() == c2.id, 'too high skipped')
+c2.hpp = 0; c1.hpp = 100; kill(c1); check(#SENT == 0 and chat_has('too far above'), 'none left: no packets, says why')
+c2.hpp = 100; c3.z = 0; c1.hpp = 0
+GAME.target = c3; reset(); fire('addon command', 'target'); check(first() == c2.id, 'press: next one with your target\'s name')
+GAME.target = nil; reset(); fire('addon command', 'target'); check(first() == c3.id, 'press, no target: last kind')
+c2.hpp, c3.hpp = 0, 0; reset(); fire('addon command', 'target'); check(first() == near_bat.id, 'press, last kind gone: nearest monster')
+c2.hpp, c3.hpp = 100, 100
+GAME.target = c3; GAME.player.status = 0; reset(); fire('action', {category = 11, param = 2001, actor_id = c3.id}); frames(0.5)
+check(#SENT == 0, 'Invincible while not fighting: leaves your target alone')
+GAME.player.status = 1; reset(); fire('action', {category = 11, param = 2001, actor_id = c3.id}); frames(0.5)
+check(first() == c2.id, 'Invincible while fighting: switches to same name')
+GAME.player.status = 0; GAME.player.vitals.hp = 0; reset(); fire('addon command', 'target'); check(#SENT == 0, 'nothing while dead'); GAME.player.vitals.hp = 1000
+-- back in Sheol A it behaves like auto
+GAME.target = nil; GAME.zone = 298; GAME.mobs = {}; fire('zone change', 298)
+local s1, s2, s3 = mob(1, 'Nostos Crab', 5), mob(2, 'Nostos Bat', 8), mob(6, 'Halo', 3)
+frames(1.5); kill(s1); check(first() == s2.id, 'in Sheol: same as auto (keywords and order)')
+GAME.mobs = saved; GAME.target = nil; fire('addon command', 'target', 'mode', 'auto'); fire('zone change', 298); frames(1.5)
+
 -- 11. Weapon swap
 print('-- weapon swap')
 GAME.player.main_job = 'WAR'; GAME.main.id = 100   -- Naegling (sword: slashing)
