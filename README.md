@@ -1,3 +1,7 @@
+> [!CAUTION]
+> # 🛑 DO NOT CONTACT ME IN GAME ABOUT THIRD-PARTY CONTENT OR ADD-ONS 🛑
+> **This means no tells, no party chat, no linkshell chat. Do not bring it up in game at all.**
+
 # SeggsyTime
 
 An Odyssey helper for FFXI (Windower 4). It picks up your moglophone, Moglophone IIs and amplifiers from the moogle for you. It also queues and enters at the Veridical Conflux, uses an amplifier in Sheol Gaol, swaps your weapon to whatever your target is weakest to, and can target the next mob for you.
@@ -71,10 +75,10 @@ When you finish, it saves what your game sent to `data/learned.lua` and uses tha
 | `unstuck` | Free yourself if a moogle or conflux menu leaves you stuck |
 | `auto mog\|mog2\|amps\|ampuse [on\|off]` | The automatic parts |
 | `target` | Target the best next mob now |
-| `target mode off\|press\|auto\|everyone`, `target order 1-6`, `target distance <yalms>`, `target height <yalms>`, `target keywords a,b` | Targeting |
+| `target mode off\|press\|auto\|everyone`, `target order 1-6`, `target distance <yalms>`, `target height <yalms>`, `target keywords a,b`, `target face [on\|off]`, `target quiet [on\|off]` | Targeting |
 | `ignore <name>`, `unignore <name>` | Mobs targeting skips |
-| `aws [on\|off]`, `weapon <type> <mode>`, `weapons` | Weapon swap |
-| `learn ...`, `learn cancel`, `forget <name>`, `recipes` | Learn mode |
+| `aws [on\|off]`, `aws threshold <n>`, `aws tp <n>`, `weapon <type> <mode>`, `weapons` | Weapon swap |
+| `learn ...`, `learn done`, `learn cancel`, `forget <name>`, `recipes` | Learn mode |
 | `status`, `sound [on\|off]`, `button [on\|off\|reset]`, `help` | |
 
 ## Good to know
